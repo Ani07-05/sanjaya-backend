@@ -79,9 +79,9 @@ ip -4 -br addr show wlan0        # should show an IP
 ping -c 3 -I wlan0 1.1.1.1
 ```
 
-### 3. Add your phone hotspot (on the Pi)
+### 3. Optional: phone hotspot (skip this if you will not use one)
 
-This is what makes the drive test usable: in the car the Pi joins your phone, so you can check on it with the phone and the clock stays correct.
+**You can skip this whole step.** Without a hotspot the Pi has no network in the car, and capture works exactly the same. See "Drive day without a hotspot" below for what to do instead. With a hotspot you can check on the Pi from your phone during the drive and the clock stays correct.
 
 **Phone settings**
 
@@ -183,19 +183,36 @@ sudo systemctl restart sanjaya-prepare sanjaya-wifi sanjaya-ble
 
 It mounts by UUID with `nofail`, so the Pi still boots without it. While it is mounted, the database is `/mnt/sanjaya/data/sanjaya.db` instead of the SD card path.
 
-## Drive test checklist
+## Drive day without a hotspot
 
-1. At home, on WiFi: run `sanjaya-check` and wait for the clock line to say `synced by NTP`. The Pi has **no real-time clock**. With no network, timestamps resume from the last saved time, so syncing right before you leave (or using the hotspot in the car) keeps them correct. A DS3231 RTC module fixes it permanently.
-2. Run `sanjaya-check`. It must end with `RESULT: ready` and no FAIL lines.
-3. Power the box from the car supply. Capture starts on its own about a minute after boot. Turn the phone hotspot on if you want to check in.
-4. When back, stop capture cleanly before cutting power:
+This is the default plan. The Pi only needs a network on the bench and when you collect the data. In the car it captures on its own.
 
-```bash
-sudo systemctl stop sanjaya-wifi sanjaya-ble
-sudo poweroff
-```
+**Before leaving (at home, on WiFi or Ethernet)**
 
-Hard power cuts are survivable (SQLite WAL mode, commits every 2 to 3 seconds), but you can lose the last few seconds, and an SD card can corrupt on repeated hard cuts. Prefer a clean shutdown.
+1. Run `sanjaya-check`. It must end with `RESULT: ready` and no FAIL lines. A WARN about `throttled` or `wlan0` is acceptable, see "Reading the result" above.
+2. Check the data is growing: `sanjaya-status`, run it twice 30 seconds apart.
+3. Note the real time, then power the Pi off cleanly so it saves its clock: `sudo poweroff`, wait until the green LED stops blinking, then unplug.
+
+**In the car**
+
+1. Plug the box into the car supply. Use a proper 5V 3A supply and a short, thick cable. Weak supplies cause undervoltage.
+2. Wait about a minute. Capture starts by itself, nothing to type. There is no way to see it working without a network, so trust `sanjaya-check` from before you left.
+3. Write down the **real clock time** when you plugged it in. You need it to fix the timestamps (below).
+4. Drive. Do not unplug the Pi while moving if you can avoid it.
+5. When you stop, power off cleanly if you can: press the power-off, or unplug only after you have stopped. A hard cut is survivable (WAL mode) but you can lose the last few seconds and repeated hard cuts can corrupt an SD card.
+
+**Back at home**
+
+1. Plug the box in and wait a minute. The Pi rejoins the saved home WiFi on its own. It also fixes its clock over the network.
+2. Run the checks, then copy the data (next section).
+
+**The clock problem (important)**
+
+The Pi has no real-time clock. With no network at boot it restarts from the last time it saved, which is when you powered it off. So timestamps in the car are **behind by however long the Pi was switched off** before the drive.
+
+- Fix the timestamps afterwards: the earliest `first_seen` in the database is the Pi's clock at power-on. Offset = real power-on time minus that value. Add the offset to every timestamp.
+- Keep the gap short: power off at home, drive straight away. A short gap means a small offset.
+- Fix it for good: add a DS3231 RTC module (about $5, plugs into the GPIO header) or use a hotspot in the car.
 
 ## Getting the data
 
