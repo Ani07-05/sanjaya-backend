@@ -48,13 +48,18 @@ Capture does not need WiFi, a hotspot or a laptop. Those are only for setup, che
 
 Do this once on the bench. The Pi is first reached over Ethernet (`pi@192.168.2.2`, Mac Internet Sharing), then over WiFi.
 
-### 1. Copy the repo to the Pi (from the Mac)
+### 1. Copy the repo to the Pi (from your computer)
 
-The Pi has no GitHub credentials, so push the files from the Mac:
+The Pi has no GitHub credentials, so push the files from your computer. `scp` works the same on macOS, Linux and Windows 10/11 (PowerShell):
 
 ```bash
-rsync -av --exclude .git ~/Projects/sanjaya-backend/ pi@192.168.2.2:~/sanjaya-backend/
+git clone https://github.com/Ani07-05/sanjaya-backend.git
+scp -r sanjaya-backend pi@192.168.2.2:~/
 ```
+
+On macOS or Linux you can use `rsync -av --exclude .git sanjaya-backend/ pi@192.168.2.2:~/sanjaya-backend/` instead, which only sends changes.
+
+A visual walkthrough of every step is in [`docs/index.html`](docs/index.html). Open it in any browser.
 
 ### 2. Join your home or office WiFi (on the Pi)
 
