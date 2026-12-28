@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanjaya drive-test guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sheet: #e9edf1;
+  --sheet-2: #dde3e9;
+  --ink: #0f1b2d;
+  --ink-soft: #46546a;
+  --signal: #2438f0;
+  --signal-ink: #ffffff;
+  --go: #0e7a55;
+  --warn: #9a6a00;
+  --fail: #c0301d;
+  --code-bg: #0f1b2d;
+  --code-ink: #e8eef6;
+  --code-dim: #8fa0b8;
+  --rule: #c3ccd6;
+  --bar: #b4bfcc;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sheet: #0d1522;
+    --sheet-2: #152033;
+    --ink: #e6edf6;
+    --ink-soft: #9fb0c6;
+    --signal: #7c8cff;
+    --signal-ink: #0d1522;
+    --go: #4fd1a1;
+    --warn: #e5b53b;
+    --fail: #ff7a66;
+    --code-bg: #060b14;
+    --code-ink: #e6edf6;
+    --code-dim: #7d8ea6;
+    --rule: #26354d;
+    --bar: #2c3b55;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+body {
+  margin: 0;
+  background: var(--sheet);
+  color: var(--ink);
+  font-family: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  font-variation-settings: "opsz" 14;
+}
+a { color: var(--signal); }
+code, pre, kbd { font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; border-radius: 4px; }
+
+.shell {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 4vw, 2.5rem);
+}
+
+/* route rail */
+.route { position: sticky; top: 0; align-self: start; padding-block: 2.5rem; height: 100vh; display: flex; flex-direction: column; }
+.route .name { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.01em; margin: 0 0 2rem; }
+.route ol { list-style: none; margin: 0; padding: 0; position: relative; }
+.route ol::before { content: ""; position: absolute; left: 0.55rem; top: 0.6rem; bottom: 0.6rem; width: 2px; background: var(--rule); }
+.route li a {
+  display: grid; grid-template-columns: 1.15rem 1fr; gap: 0.9rem; align-items: center;
+  padding: 0.55rem 0; color: var(--ink-soft); text-decoration: none; font-weight: 600; line-height: 1.25;
+}
+.route li a::before {
+  content: ""; width: 1.15rem; height: 1.15rem; border-radius: 50%;
+  background: var(--sheet); border: 2px solid var(--rule); position: relative; z-index: 1;
+}
+.route li a[aria-current="true"] { color: var(--ink); }
+.route li a[aria-current="true"]::before { background: var(--signal); border-color: var(--signal); }
+.route .legend { margin-top: auto; font-size: 0.85rem; color: var(--ink-soft); line-height: 1.5; }
+
+/* hero */
+.hero { padding-block: clamp(2.5rem, 7vw, 5.5rem) 3rem; }
+.hero h1 {
+  font-size: clamp(2.4rem, 6vw, 4.6rem); line-height: 1.02; letter-spacing: -0.035em;
+  font-weight: 800; margin: 0 0 1.25rem; max-width: 14ch;
+  font-variation-settings: "opsz" 96;
+}
+.hero p.lede { font-size: 1.25rem; max-width: 36rem; color: var(--ink-soft); margin: 0 0 2.5rem; }
+
+.scanner { margin: 0; max-width: 40rem; }
+.scanner svg { width: 100%; height: auto; display: block; }
+.scanner .bar { fill: var(--bar); transition: fill 120ms linear; }
+.scanner .bar.hot { fill: var(--signal); }
+.scanner text { fill: var(--ink-soft); font-size: 11px; font-family: "JetBrains Mono", monospace; }
+.scanner line { stroke: var(--rule); }
+.scanner figcaption { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: 0.95rem; color: var(--ink-soft); margin-top: 0.75rem; }
+.scanner .readout { font-family: "JetBrains Mono", monospace; color: var(--ink); min-width: 15ch; }
+
+/* sections */
+section.stage { padding-block: 3.5rem; border-top: 2px solid var(--ink); }
+section.stage > h2 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); letter-spacing: -0.025em; line-height: 1.1; margin: 0 0 0.6rem; font-weight: 800; font-variation-settings: "opsz" 72; }
+section.stage > p.intro { max-width: 40rem; color: var(--ink-soft); margin: 0 0 2rem; }
+h3 { font-size: 1.2rem; margin: 2.2rem 0 0.5rem; letter-spacing: -0.01em; }
+p, li { max-width: 42rem; }
+
+/* steps */
+ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+ol.steps > li { counter-increment: step; position: relative; padding: 0 0 2.4rem 3.2rem; max-width: none; }
+ol.steps > li::before {
+  content: counter(step); position: absolute; left: 0; top: -0.1rem;
+  width: 2.1rem; height: 2.1rem; border-radius: 50%; background: var(--ink); color: var(--sheet);
+  display: grid; place-items: center; font-weight: 800; font-size: 0.95rem;
+}
+ol.steps > li::after { content: ""; position: absolute; left: 1.03rem; top: 2.2rem; bottom: 0.3rem; width: 2px; background: var(--rule); }
+ol.steps > li:last-child::after { display: none; }
+ol.steps h3 { margin: 0 0 0.4rem; font-size: 1.25rem; }
+ol.steps p { margin: 0 0 0.8rem; }
+
+/* command blocks */
+.cmd { background: var(--code-bg); color: var(--code-ink); border-radius: 6px; margin: 0.8rem 0 1rem; max-width: 46rem; overflow: hidden; }
+.cmd header { display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0.5rem 0.35rem 0.8rem; background: rgba(255,255,255,0.06); }
+.cmd .where { font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.5rem; color: var(--code-ink); }
+.cmd .where::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 2px; background: var(--code-dim); }
+.cmd[data-on="pi"] .where::before { background: #8d9bff; }
+.cmd[data-on="mac"] .where::before { background: #f1f4f8; }
+.cmd button {
+  font: inherit; font-size: 0.82rem; font-weight: 600; color: var(--code-ink); background: transparent;
+  border: 1px solid rgba(255,255,255,0.28); border-radius: 4px; padding: 0.2rem 0.65rem; cursor: pointer;
+}
+.cmd button:hover { background: rgba(255,255,255,0.12); }
+.cmd pre { margin: 0; padding: 0.9rem 1rem 1rem; overflow-x: auto; font-size: 0.9rem; line-height: 1.65; tab-size: 2; }
+.cmd .c { color: var(--code-dim); }
+.cmd code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+.note { border-left: 4px solid var(--signal); padding: 0.2rem 0 0.2rem 1rem; margin: 1rem 0; max-width: 42rem; }
+.note.warn { border-color: var(--warn); }
+.note.stop { border-color: var(--fail); }
+.note strong:first-child { display: block; }
+
+/* checklist */
+.checklist { list-style: none; padding: 0; margin: 0 0 1rem; max-width: 42rem; }
+.checklist li { border-bottom: 1px solid var(--rule); }
+.checklist label { display: grid; grid-template-columns: 1.6rem 1fr; gap: 0.9rem; padding: 0.85rem 0; cursor: pointer; align-items: start; }
+.checklist input { width: 1.3rem; height: 1.3rem; margin: 0.15rem 0 0; accent-color: var(--signal); }
+.checklist input:checked + span { color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 2px; }
+.reset { font: inherit; font-size: 0.9rem; background: none; border: 0; color: var(--signal); text-decoration: underline; cursor: pointer; padding: 0.3rem 0; }
+
+/* tables */
+.scroll { overflow-x: auto; max-width: 100%; }
+table { border-collapse: collapse; width: 100%; max-width: 50rem; font-size: 0.97rem; }
+th, td { text-align: left; padding: 0.7rem 1rem 0.7rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 800; border-bottom: 2px solid var(--ink); }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.ok { color: var(--go); font-weight: 600; }
+.wn { color: var(--warn); font-weight: 600; }
+.fl { color: var(--fail); font-weight: 600; }
+.sample { background: var(--code-bg); color: var(--code-ink); border-radius: 6px; padding: 1rem 1.1rem; font-size: 0.86rem; line-height: 1.7; overflow-x: auto; max-width: 46rem; margin: 1rem 0; }
+.sample .ok { color: #5fe0ab; } .sample .wn { color: #f0c14d; } .sample .fl { color: #ff8c7a; }
+
+/* diagram */
+.diagram { max-width: 46rem; margin: 1.5rem 0; }
+.diagram svg { width: 100%; height: auto; display: block; }
+.diagram .box { fill: var(--sheet-2); stroke: var(--ink); stroke-width: 2; }
+.diagram .box.sig { fill: var(--signal); stroke: var(--signal); }
+.diagram text { fill: var(--ink); font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 14px; font-weight: 600; }
+.diagram text.sm { font-size: 12px; font-weight: 400; fill: var(--ink-soft); }
+.diagram .box.sig + text, .diagram text.on-sig { fill: var(--signal-ink); }
+.diagram .wire { stroke: var(--ink); stroke-width: 2; fill: none; }
+.diagram .wire.dash { stroke-dasharray: 5 5; stroke: var(--ink-soft); }
+
+details { border-top: 1px solid var(--rule); max-width: 46rem; }
+details:last-of-type { border-bottom: 1px solid var(--rule); }
+summary { cursor: pointer; padding: 0.95rem 0; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 1rem; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font-weight: 400; font-size: 1.4rem; line-height: 1; }
+details[open] summary::after { content: "\2212"; }
+details > div { padding: 0 0 1.1rem; color: var(--ink-soft); }
+details code, p code, li code, td code { background: var(--sheet-2); padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.88em; color: var(--ink); }
+
+footer { padding-block: 3rem 5rem; color: var(--ink-soft); border-top: 2px solid var(--ink); font-size: 0.95rem; }
+
+@media (max-width: 52rem) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .route { position: sticky; top: 0; z-index: 5; height: auto; padding-block: 0.6rem; background: var(--sheet); border-bottom: 1px solid var(--rule); flex-direction: row; align-items: center; gap: 1rem; overflow-x: auto; }
+  .route .name, .route .legend, .route ol::before { display: none; }
+  .route ol { display: flex; gap: 1.2rem; }
+  .route li a { grid-template-columns: 0.9rem auto; gap: 0.5rem; white-space: nowrap; padding: 0.3rem 0; }
+  .route li a::before { width: 0.9rem; height: 0.9rem; }
+  ol.steps > li { padding-left: 2.8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .scanner .bar { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<nav class="route" aria-label="Guide stages">
+  <p class="name">Sanjaya</p>
+  <ol>
+    <li><a href="#bench">Set up the bench</a></li>
+    <li><a href="#preflight">Before you leave</a></li>
+    <li><a href="#drive">In the car</a></li>
+    <li><a href="#collect">Get the data back</a></li>
+    <li><a href="#reference">Reference</a></li>
+  </ol>
+  <p class="legend">Every command block says where to run it: your Mac, or the Pi over SSH.</p>
+</nav>
+
+<main>
+  <header class="hero">
+    <h1>A box in the car that logs every WiFi and Bluetooth device it passes.</h1>
+    <p class="lede">A Raspberry Pi with an ALFA WiFi adapter listens passively and writes access points, phones and BLE devices into a database on its SD card. It starts on boot. Nobody has to touch it while driving.</p>
+
+    <figure class="scanner" aria-label="Animated view of the capture adapter hopping across 2.4 GHz channels 1 to 13">
+      <svg viewBox="0 0 520 190" role="img" aria-hidden="true">
+        <line x1="0" y1="150" x2="520" y2="150"></line>
+        <g id="bars"></g>
+        <g id="labels"></g>
+      </svg>
+      <figcaption>
+        <span>The capture adapter hops across the 2.4 GHz channels and records what it hears on each.</span>
+        <span class="readout" id="readout" aria-live="off">Channel 1, 2412 MHz</span>
+      </figcaption>
+    </figure>
+  </header>
+
+  <section class="stage" id="bench">
+    <h2>Set up the bench</h2>
+    <p class="intro">Do this once, with the Pi on its Ethernet cable. At the end the cable comes out and the Pi lives on WiFi.</p>
+
+    <div class="diagram">
+      <svg viewBox="0 0 640 250" role="img" aria-label="The Pi has two radios. wlan1, the ALFA adapter, captures. wlan0, the built-in WiFi, connects to your network for setup and data copy.">
+        <rect class="box" x="10" y="95" width="120" height="60" rx="6"></rect>
+        <text x="70" y="122" text-anchor="middle">Car or wall</text>
+        <text class="sm" x="70" y="142" text-anchor="middle">5V 3A supply</text>
+        <path class="wire" d="M130 125 H200"></path>
+
+        <rect class="box" x="200" y="20" width="250" height="210" rx="8"></rect>
+        <text x="325" y="46" text-anchor="middle">Raspberry Pi 4</text>
+        <rect class="box sig" x="220" y="62" width="210" height="48" rx="5"></rect>
+        <text class="on-sig" x="325" y="82" text-anchor="middle">wlan1 (ALFA adapter)</text>
+        <text class="on-sig" x="325" y="100" text-anchor="middle" style="font-weight:400;font-size:12px">listens only, never connects</text>
+        <rect class="box" x="220" y="122" width="210" height="48" rx="5"></rect>
+        <text x="325" y="142" text-anchor="middle">wlan0 (built-in WiFi)</text>
+        <text class="sm" x="325" y="160" text-anchor="middle">setup and copying data only</text>
+        <rect class="box" x="220" y="182" width="100" height="36" rx="5"></rect>
+        <text x="270" y="205" text-anchor="middle">Bluetooth</text>
+        <rect class="box" x="330" y="182" width="100" height="36" rx="5"></rect>
+        <text x="380" y="205" text-anchor="middle">SD card</text>
+
+        <path class="wire dash" d="M450 146 H510"></path>
+        <rect class="box" x="510" y="116" width="120" height="60" rx="6"></rect>
+        <text x="570" y="143" text-anchor="middle">Home WiFi</text>
+        <text class="sm" x="570" y="162" text-anchor="middle">and your Mac</text>
+      </svg>
+    </div>
+
+    <ol class="steps">
+      <li>
+        <h3>Copy the project to the Pi</h3>
+        <p>The Pi has no GitHub login, so push the files from your Mac.</p>
+        <div class="cmd" data-on="mac"><header><span class="where">Mac terminal</span><button type="button">Copy</button></header><pre><code>rsync -av --exclude .git ~/Projects/sanjaya-backend/ pi@192.168.2.2:~/sanjaya-backend/</code></pre></div>
+      </li>
+      <li>
+        <h3>Put the Pi on WiFi</h3>
+        <p>Log in over the Ethernet cable and look at the networks the Pi can see. Copy the name exactly. A space and an underscore look alike and the script cannot tell you which you meant.</p>
+        <div class="cmd" data-on="pi"><header><span class="where">Pi over SSH</span><button type="button">Copy</button></header><pre><code>ssh pi@192.168.2.2
+cd ~/sanjaya-backend
+nmcli dev wifi list ifname wlan0
+sudo ./scripts/setup_wifi.sh</code></pre></div>
+        <p>Type the name and password at the prompts. Do not paste them. The password stays hidden as you type, which is normal. Then confirm:</p>
+        <div class="cmd" data-on="pi"><header><span class="where">Pi over SSH</span><button type="button">Copy</button></header><pre><code>ip -4 -br addr show wlan0
+ping -c 3 -I wlan0 1.1.1.1</code></pre></div>
+        <div class="note"><strong>Skip the phone hotspot.</strong>The README describes one as an option. You do not need it. Without it the Pi simply has no network in the car, and capture works the same.</div>
+      </li>
+      <li>
+        <h3>Install the capture services</h3>
+        <p>This downloads the tools and sets three services to start on every boot. It needs the WiFi from the last step. It is safe to run again.</p>
+        <div class="cmd" data-on="pi"><header><span class="where">Pi over SSH</span><button type="button">Copy</button></header><pre><code>sudo ./scripts/install.sh</code></pre></div>
+      </li>
+      <li>
+        <h3>Run the pre-flight check</h3>
+        <p>Wait about 30 seconds after install so the first rows can appear, then run it.</p>
+        <div class="cmd" data-on="pi"><header><span class="where">Pi over SSH</span><button type="button">Copy</button></header><pre><code>sanjaya-check</code></pre></div>
+        <p>You want the last line to say <code>RESULT: ready</code>. How to read the rest is in the next stage.</p>
+      </li>
+      <li>
+        <h3>Prove it survives a reboot, then remove the cable</h3>
+        <div class="cmd" data-on="pi"><header><span class="where">Pi over SSH</span><button type="button">Copy</button></header><pre><code>sudo reboot</code></pre></div>
+        <p>Wait a minute. Pull the Ethernet cable. Join your Mac to the same WiFi as the Pi and log in again:</p>
+        <div class="cmd" data-on="mac"><header><span class="where">Mac terminal</span><button type="button">Copy</button></header><pre><code>ssh pi@sanjaya-pi.local sanjaya-check</code></pre></div>
+        <p>If that ends in <code>RESULT: ready</code> with no typing on the Pi, the bench is done.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="stage" id="preflight">
+    <h2>Before you leave</h2>
+    <p class="intro">Five minutes at home, on WiFi. Tick these off. Your ticks are saved in this browser.</p>
+
+    <ul class="checklist" id="checklist">
+      <li><label><input type="checkbox"><span>Both USB dongles are plugged into the Pi: the ALFA WiFi adapter and the Nordic BLE dongle.</span></label></li>
+      <li><label><input type="checkbox"><span>On the Pi, <code>sanjaya-check</code> ends with <code>RESULT: ready</code>.</span></label></li>
+      <li><label><input type="checkbox"><span>The clock line says <code>synced by NTP</code>. The Pi has no clock battery, so it needs the network for this.</span></label></li>
+      <li><label><input type="checkbox"><span>You used a 5V 3A supply and a short, thick cable. Weak ones cause undervoltage.</span></label></li>
+      <li><label><input type="checkbox"><span>You wrote down the real time, then shut the Pi down cleanly with <code>sudo poweroff</code> and waited for the green light to stop.</span></label></li>
+    </ul>
+    <button class="reset" type="button" id="reset">Clear ticks</button>
+
+    <h3>Reading the result</h3>
+    <p>Each line is OK, WARN or FAIL. A FAIL means do not drive yet. A WARN is allowed.</p>
+    <pre class="sample" aria-label="Example check output"><span class="ok">[ OK ]</span> ALFA AR9271 WiFi adapter on USB
+<span class="ok">[ OK ]</span> wlan1 in monitor mode
+<span class="ok">[ OK ]</span> wlan0 joined 'your network' as 192.168.0.104/24
+<span class="wn">[WARN]</span> throttled since boot (0x50000, bit 16 = undervoltage happened earlier)
+<span class="ok">[ OK ]</span> sanjaya-wifi active
+<span class="ok">[ OK ]</span> aps: 84 rows, newest 5s ago
+<span class="fl">[FAIL]</span> sanjaya-ble inactive (sudo journalctl -u sanjaya-ble -n 30)</pre>
+
+    <div class="scroll">
+    <table>
+      <thead><tr><th>Section</th><th>What it proves</th><th>If it fails</th></tr></thead>
+      <tbody>
+        <tr><td>Power and temperature</td><td>No undervoltage right now, CPU under 80 C</td><td>Change the supply or cable. A warning about earlier undervoltage is allowed, but if it comes back after a fresh boot the supply is too weak for the car.</td></tr>
+        <tr><td>USB hardware</td><td>The ALFA adapter and the BLE dongle are detected</td><td>Reseat the dongle, try another USB port. The BLE dongle only warns because capture uses the Pi's own Bluetooth.</td></tr>
+        <tr><td>Capture radio</td><td><code>wlan1</code> is in monitor mode</td><td>The ALFA is missing or the service failed. Check <code>sudo journalctl -u sanjaya-wifi -n 30</code>.</td></tr>
+        <tr><td>WiFi client</td><td><code>wlan0</code> joined a network, gateway and internet answer</td><td>Only a warning. Normal in the car.</td></tr>
+        <tr><td>Bluetooth</td><td>Service up, <code>hci0</code> exists, not blocked</td><td><code>sudo rfkill unblock bluetooth</code></td></tr>
+        <tr><td>Storage</td><td>The SD card has space and the data folder is writable</td><td>Free space, or fix the folder permissions.</td></tr>
+        <tr><td>Services</td><td>Three services active, airodump-ng running</td><td>Restart: <code>sudo systemctl restart sanjaya-wifi sanjaya-ble</code></td></tr>
+        <tr><td>Live data</td><td>Tables have rows updated in the last 30 seconds</td><td>A warning with an empty room is fine. A FAIL means a table is missing.</td></tr>
+        <tr><td>Clock</td><td>Time is synced and the year is sane</td><td>Join WiFi and wait a minute.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="stage" id="drive">
+    <h2>In the car</h2>
+    <p class="intro">There is nothing to operate. The Pi has no network on the road and does not need one.</p>
+
+    <ol class="steps">
+      <li>
+        <h3>Plug in and note the time</h3>
+        <p>Connect the supply. Write down the <strong>real clock time</strong> you did it. You will need it to correct the timestamps later.</p>
+      </li>
+      <li>
+        <h3>Wait one minute, then drive</h3>
+        <p>The Pi boots, puts the ALFA adapter in monitor mode and starts both capture services. Nothing on the box shows that it is working, so trust the check you ran before leaving.</p>
+      </li>
+      <li>
+        <h3>When you stop, shut it down if you can</h3>
+        <p>Let it power off cleanly before you cut the supply. A sudden cut is survivable because the database commits every few seconds and uses WAL mode, but you can lose the last few seconds, and repeated hard cuts can corrupt an SD card.</p>
+      </li>
+    </ol>
+
+    <div class="note warn">
+      <strong>The timestamps will be early by the time the Pi was off.</strong>
+      With no network and no clock battery, the Pi restarts from the last time it saved, which was its shutdown. If it sat off for 40 minutes before the drive, every timestamp is 40 minutes behind.
+    </div>
+    <p>To correct it, take the earliest <code>first_seen</code> in the database, which is the Pi's clock at power-on. The offset is your noted real power-on time minus that value. Add the offset to every timestamp. Keeping the gap between shutdown and drive short keeps the offset small. A $5 DS3231 clock module removes the problem.</p>
+  </section>
+
+  <section class="stage" id="collect">
+    <h2>Get the data back</h2>
+    <p class="intro">Back at home, plug the box in. It rejoins your saved WiFi on its own within a minute or two.</p>
+
+    <ol class="steps">
+      <li>
+        <h3>Stop capture so the database is complete</h3>
+        <div class="cmd" data-on="mac"><header><span class="where">Mac terminal</span><button type="button">Copy</button></header><pre><code>ssh pi@sanjaya-pi.local 'sudo systemctl stop sanjaya-wifi sanjaya-ble'</code></pre></div>
+      </li>
+      <li>
+        <h3>Copy the database to your Mac</h3>
+        <div class="cmd" data-on="mac"><header><span class="where">Mac terminal</span><button type="button">Copy</button></header><pre><code>rsync -av pi@sanjaya-pi.local:/home/pi/sanjaya-data/sanjaya.db ~/sanjaya-pi/</code></pre></div>
+      </li>
+      <li>
+        <h3>Start capture again, or leave it off</h3>
+        <div class="cmd" data-on="mac"><header><span class="where">Mac terminal</span><button type="button">Copy</button></header><pre><code>ssh pi@sanjaya-pi.local 'sudo systemctl start sanjaya-wifi sanjaya-ble'</code></pre></div>
+      </li>
+      <li>
+        <h3>Look at it</h3>
+        <div class="cmd" data-on="mac"><header><span class="where">Mac terminal</span><button type="button">Copy</button></header><pre><code>sqlite3 ~/sanjaya-pi/sanjaya.db
+<span class="c">-- strongest access points</span>
+SELECT essid, channel, power FROM aps WHERE essid &lt;&gt; '' ORDER BY power DESC LIMIT 20;
+<span class="c">-- which AP each device is connected to, and what it probes for</span>
+SELECT mac, connected_to, probes FROM station_view WHERE probes &lt;&gt; '' LIMIT 20;
+<span class="c">-- named Bluetooth devices</span>
+SELECT name, mac, rssi_max FROM ble_devices WHERE name &lt;&gt; '' ORDER BY rssi_max DESC;</code></pre></div>
+      </li>
+    </ol>
+    <div class="note stop">
+      <strong>Keep the database out of git.</strong>
+      It is a record of other people's devices. The repository ignores <code>*.db</code> for that reason.
+    </div>
+  </section>
+
+  <section class="stage" id="reference">
+    <h2>Reference</h2>
+
+    <h3>What gets recorded</h3>
+    <div class="scroll">
+    <table>
+      <thead><tr><th>Table</th><th>One row per</th><th>Holds</th></tr></thead>
+      <tbody>
+        <tr><td><code>aps</code></td><td>Access point</td><td>Name, channel, security, signal, first and last seen</td></tr>
+        <tr><td><code>stations</code></td><td>Phone or laptop</td><td>Whether its address is randomized, signal, packets, the AP it is on, the networks it asks for</td></tr>
+        <tr><td><code>ble_devices</code></td><td>Bluetooth device</td><td>Name, manufacturer, hits, signal, first and last seen</td></tr>
+        <tr><td><code>station_view</code></td><td>Station</td><td>The stations table joined to the AP it is connected to</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Phones randomize their addresses and change them over time, so the device counts overstate how many real people were nearby.</p>
+
+    <h3>Why the SD card and not the hard disk</h3>
+    <p>The database stores one row per device, not one per sighting, so a day of driving is a few megabytes against 50 GB free. A spinning disk in a car can crash its heads on bumps and can pull more power than the Pi can give, which causes undervoltage. If you want a separate drive anyway, use a USB flash drive or SSD formatted as ext4. The README has the exact commands.</p>
+
+    <h3>When something breaks</h3>
+    <details><summary>The WiFi script says no network was found</summary><div>The name does not match. Run <code>nmcli dev wifi list ifname wlan0</code> and copy it exactly, watching for spaces against underscores and a stray leading space.</div></details>
+    <details><summary>My SSH session froze after a WiFi change</summary><div>The Pi moved to another network. Reconnect on the new network or plug the Ethernet cable back in.</div></details>
+    <details><summary>The check says wlan1 is not in monitor mode</summary><div>The ALFA adapter is unplugged or the service failed. Run <code>lsusb | grep AR9271</code>, then <code>sudo journalctl -u sanjaya-wifi -n 30</code>.</div></details>
+    <details><summary>The check reports throttling or undervoltage</summary><div>The supply or cable cannot deliver enough current. Use a 5V 3A supply and a short cable. Reboot and run the check again. If it returns on a fresh boot, change the supply before you drive.</div></details>
+    <details><summary>There are no Bluetooth rows</summary><div>Run <code>bluetoothctl show</code> and <code>sudo rfkill unblock bluetooth</code>. Capture uses the Pi's own Bluetooth, not the Nordic dongle.</div></details>
+    <details><summary>The timestamps look wrong</summary><div>The Pi has no clock battery. See the note in the stage called In the car for how to correct them.</div></details>
+  </section>
+
+  <footer>Sanjaya field sensor. Code and full README live in the sanjaya-backend repository.</footer>
+</main>
+</div>
+
+<script>
+(function () {
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // channel scanner
+  var heights = [112, 44, 38, 50, 58, 132, 52, 44, 56, 62, 122, 50, 40];
+  var bars = document.getElementById("bars");
+  var labels = document.getElementById("labels");
+  var readout = document.getElementById("readout");
+  var NS = "http://www.w3.org/2000/svg";
+  var rects = heights.map(function (h, i) {
+    var x = 14 + i * 38;
+    var r = document.createElementNS(NS, "rect");
+    r.setAttribute("x", x); r.setAttribute("y", 150 - h);
+    r.setAttribute("width", 26); r.setAttribute("height", h);
+    r.setAttribute("rx", 3); r.setAttribute("class", "bar");
+    bars.appendChild(r);
+    var t = document.createElementNS(NS, "text");
+    t.setAttribute("x", x + 13); t.setAttribute("y", 170);
+    t.setAttribute("text-anchor", "middle"); t.textContent = i + 1;
+    labels.appendChild(t);
+    return r;
+  });
+  function show(ch) {
+    rects.forEach(function (r, i) { r.classList.toggle("hot", i === ch); });
+    readout.textContent = "Channel " + (ch + 1) + ", " + (2407 + 5 * (ch + 1)) + " MHz";
+  }
+  if (reduce) {
+    [0, 5, 10].forEach(function (i) { rects[i].classList.add("hot"); });
+    readout.textContent = "Channels 1, 6 and 11 are busiest";
+  } else {
+    var ch = 0;
+    show(ch);
+    setInterval(function () { ch = (ch + 1) % 13; show(ch); }, 420);
+  }
+
+  // copy buttons
+  document.querySelectorAll(".cmd button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var text = b.closest(".cmd").querySelector("code").innerText;
+      var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1400); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    });
+  });
+
+  // checklist persistence
+  var KEY = "sanjaya-guide-checklist";
+  var boxes = Array.prototype.slice.call(document.querySelectorAll("#checklist input"));
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "[]");
+    boxes.forEach(function (b, i) { b.checked = !!saved[i]; });
+  } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(boxes.map(function (b) { return b.checked; }))); } catch (e) {} }
+  boxes.forEach(function (b) { b.addEventListener("change", save); });
+  document.getElementById("reset").addEventListener("click", function () { boxes.forEach(function (b) { b.checked = false; }); save(); });
+
+  // route highlight
+  var links = Array.prototype.slice.call(document.querySelectorAll(".route a"));
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
+  if (links.length) links[0].setAttribute("aria-current", "true");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        links.forEach(function (a) { a.removeAttribute("aria-current"); });
+        byId[e.target.id].setAttribute("aria-current", "true");
+      });
+    }, { rootMargin: "-20% 0px -70% 0px" });
+    document.querySelectorAll("section.stage").forEach(function (s) { io.observe(s); });
+  }
+})();
+</script>
+</body>
+</html>
