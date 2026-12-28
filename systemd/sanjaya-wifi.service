@@ -1,0 +1,17 @@
+[Unit]
+Description=Sanjaya WiFi capture (airodump-ng on monitor interface)
+Requires=sanjaya-prepare.service
+After=sanjaya-prepare.service
+
+[Service]
+EnvironmentFile=/run/sanjaya/env
+UMask=0000
+ExecStartPre=/opt/sanjaya/scripts/monitor_mode.sh
+ExecStart=/opt/sanjaya/venv/bin/python /opt/sanjaya/capture/see_air.py --iface ${SANJAYA_IFACE} --db ${SANJAYA_DB} --band ${SANJAYA_BAND}
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

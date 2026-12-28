@@ -1,0 +1,17 @@
+[Unit]
+Description=Sanjaya BLE capture (bleak)
+Requires=sanjaya-prepare.service
+After=sanjaya-prepare.service bluetooth.service
+
+[Service]
+EnvironmentFile=/run/sanjaya/env
+UMask=0000
+ExecStartPre=/usr/sbin/rfkill unblock bluetooth
+ExecStart=/opt/sanjaya/venv/bin/python /opt/sanjaya/capture/see_ble.py --db ${SANJAYA_DB}
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

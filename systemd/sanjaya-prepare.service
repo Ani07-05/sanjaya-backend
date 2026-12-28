@@ -1,0 +1,11 @@
+[Unit]
+Description=Sanjaya resolve data directory (external drive or SD fallback)
+After=mnt-sanjaya.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/sanjaya/scripts/resolve_storage.sh
+
+[Install]
+WantedBy=multi-user.target
