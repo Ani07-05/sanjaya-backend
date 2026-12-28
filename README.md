@@ -1,6 +1,6 @@
 # sanjaya-backend
 
-Raspberry Pi field sensor. Passively logs nearby WiFi access points, WiFi client devices (with the SSIDs they probe for) and BLE devices into SQLite. Built for drive tests: power the box in a car, it starts capturing on boot and writes to an external drive. No laptop needed while driving.
+Raspberry Pi field sensor. Passively logs nearby WiFi access points, WiFi client devices (with the SSIDs they probe for) and BLE devices into SQLite. Built for drive tests: power the box in a car, it starts capturing on boot and writes to the SD card. No laptop and no network needed while driving.
 
 ## Hardware and data flow
 
@@ -8,24 +8,26 @@ Raspberry Pi field sensor. Passively logs nearby WiFi access points, WiFi client
 flowchart LR
     PSU["Power supply<br/>(car 12V to 5V PSU)"] --> PI
     subgraph BOX["Sensor box"]
-        PI["Raspberry Pi<br/>Debian 13 trixie"]
+        PI["Raspberry Pi 4<br/>Debian 13 trixie"]
         ALFA["ALFA AR9271<br/>wlan1, monitor mode"]
         BLE["Onboard Bluetooth<br/>hci0"]
-        DRIVE[("External drive<br/>/mnt/sanjaya/data/sanjaya.db")]
-        SD[("SD card fallback<br/>~/sanjaya-data/sanjaya.db")]
+        SD[("SD card<br/>/home/pi/sanjaya-data/sanjaya.db")]
+        DRIVE[("Optional USB flash or SSD<br/>/mnt/sanjaya/data/sanjaya.db")]
         WLAN0["Built-in WiFi<br/>wlan0, client mode"]
     end
     ALFA -->|"airodump-ng CSV every 2s"| AIR["sanjaya-wifi.service<br/>capture/see_air.py"]
     BLE -->|"bleak advertisements"| BLES["sanjaya-ble.service<br/>capture/see_ble.py"]
-    AIR -->|"aps, stations"| DRIVE
-    BLES -->|"ble_devices"| DRIVE
-    AIR -.->|"drive missing"| SD
-    BLES -.->|"drive missing"| SD
-    WLAN0 <-->|"SSH, rsync, NTP"| LAN["Home / office WiFi<br/>or phone hotspot"]
-    LAN <--> MAC["Mac"]
+    AIR -->|"aps, stations"| SD
+    BLES -->|"ble_devices"| SD
+    AIR -.->|"only if drive mounted"| DRIVE
+    BLES -.->|"only if drive mounted"| DRIVE
+    WLAN0 <-->|"SSH, rsync, clock sync"| NET["Home WiFi<br/>or phone hotspot"]
+    NET <--> MAC["Mac or phone"]
 ```
 
-Two radios, two jobs. `wlan0` (built-in) joins your WiFi so you can SSH in. `wlan1` (ALFA, AR9271, 2.4 GHz only) is dedicated to capture and never connects to anything. Do not point `setup_wifi.sh` at `wlan1`.
+Two radios, two jobs. `wlan0` (built-in) joins your WiFi or phone hotspot so you can SSH in and the clock can sync. `wlan1` (ALFA, AR9271, 2.4 GHz only) is dedicated to capture and never connects to anything. Do not point `setup_wifi.sh` at `wlan1`.
+
+Capture does not need WiFi, a hotspot or a laptop. Those are only for setup, checking on it, and copying data off.
 
 ## Repo layout
 
@@ -33,27 +35,27 @@ Two radios, two jobs. `wlan0` (built-in) joins your WiFi so you can SSH in. `wla
 |------|------|
 | `capture/see_air.py` | airodump-ng wrapper. Fills `aps`, `stations`, view `station_view` |
 | `capture/see_ble.py` | bleak scanner. Fills `ble_devices` |
-| `scripts/setup_wifi.sh` | Join `wlan0` to a WiFi network (NetworkManager) |
-| `scripts/setup_storage.sh` | Mount external drive at `/mnt/sanjaya` |
+| `scripts/setup_wifi.sh` | Join `wlan0` to a WiFi network or hotspot (NetworkManager) |
 | `scripts/install.sh` | Install packages, venv, systemd services |
-| `scripts/resolve_storage.sh` | Boot step: pick drive or SD for the db |
+| `scripts/setup_storage.sh` | Optional: mount a USB drive at `/mnt/sanjaya` |
+| `scripts/resolve_storage.sh` | Boot step: use the drive if mounted, else the SD card |
 | `scripts/monitor_mode.sh` | Boot step: put `wlan1` in monitor mode |
 | `scripts/status.sh` | Health check, installed as `sanjaya-status` |
 | `systemd/` | `sanjaya-prepare`, `sanjaya-wifi`, `sanjaya-ble` units |
 
 ## Setup
 
-The Pi is currently reached over Ethernet (`pi@192.168.2.2`, Mac Internet Sharing). Do steps 1 to 3 once on the bench, then the Ethernet cable can go.
+Do this once on the bench. The Pi is first reached over Ethernet (`pi@192.168.2.2`, Mac Internet Sharing), then over WiFi.
 
 ### 1. Copy the repo to the Pi (from the Mac)
 
-The Pi has no GitHub credentials, so push files from the Mac:
+The Pi has no GitHub credentials, so push the files from the Mac:
 
 ```bash
 rsync -av --exclude .git ~/Projects/sanjaya-backend/ pi@192.168.2.2:~/sanjaya-backend/
 ```
 
-### 2. Join WiFi (on the Pi)
+### 2. Join your home or office WiFi (on the Pi)
 
 ```bash
 ssh pi@192.168.2.2
@@ -61,7 +63,13 @@ cd ~/sanjaya-backend
 sudo ./scripts/setup_wifi.sh
 ```
 
-It asks for the SSID and password (typed, never stored in git). Defaults: interface `wlan0`, country `IN`. Override with `COUNTRY=US sudo -E ./scripts/setup_wifi.sh`. It marks the connection autoconnect, so the Pi rejoins on every boot.
+Type the SSID and password at the prompts (do not paste, and never put them in git). Quotes are not needed, apostrophes and spaces are fine. Check the exact SSID first, it is easy to mistake a space for an underscore:
+
+```bash
+nmcli dev wifi list ifname wlan0
+```
+
+Defaults: interface `wlan0`, country `IN`. Override with `COUNTRY=US sudo -E ./scripts/setup_wifi.sh`. The connection autoconnects on every boot.
 
 Check it:
 
@@ -70,35 +78,40 @@ ip -4 -br addr show wlan0        # should show an IP
 ping -c 3 -I wlan0 1.1.1.1
 ```
 
-Unplug Ethernet. On the Mac, join the same WiFi and reconnect:
+### 3. Add your phone hotspot (on the Pi)
+
+This is what makes the drive test usable: in the car the Pi joins your phone, so you can check on it with the phone and the clock stays correct.
+
+**Phone settings**
+
+- iPhone: Settings > Personal Hotspot > Allow Others to Join. Keep that screen open until the Pi has joined the first time. Turn on "Maximize Compatibility" if the Pi cannot see it.
+- Android: Settings > Hotspot > turn on. Set the band to 2.4 GHz if the Pi cannot see it.
+- Set a short, plain hotspot name and a WPA2 password.
+
+**Add it to the Pi.** Running the script switches `wlan0` onto the hotspot right away, which would drop an SSH session that is running over WiFi. So **run this over the Ethernet cable**, with the hotspot on and the phone next to the Pi:
 
 ```bash
-ssh pi@sanjaya-pi.local          # or ssh pi@<wlan0 IP>
+ssh pi@192.168.2.2
+cd ~/sanjaya-backend
+nmcli dev wifi list ifname wlan0 --rescan yes     # confirm the hotspot SSID appears
+sudo PRIORITY=20 ./scripts/setup_wifi.sh
 ```
 
-Add a phone hotspot as a second network later by running the script again with that SSID. Re-run it any time to add more networks.
-
-### 3. External drive (on the Pi)
-
-Plug the drive in. Use a powered USB hub or a drive with its own supply if it is a spinning HDD, the Pi cannot power one reliably. Find it:
+`PRIORITY=20` makes the hotspot win over the home WiFi (priority 10) when both are in range. Confirm:
 
 ```bash
-lsblk -f
+nmcli -t -f NAME,AUTOCONNECT,AUTOCONNECT-PRIORITY connection show
+ip -4 -br addr show wlan0
 ```
 
-If it is already ext4:
+You now have two saved networks. The Pi picks whichever is in range, hotspot first. Re-run the script any time to add another one.
 
-```bash
-sudo ./scripts/setup_storage.sh /dev/sda1
-```
+**Using it in the car**
 
-If it is NTFS/exFAT/FAT (SQLite is not safe there, so ext4 is required). This ERASES the drive and asks you to type the device path to confirm:
-
-```bash
-sudo ./scripts/setup_storage.sh /dev/sda1 --format
-```
-
-It mounts by UUID with `nofail`, so the Pi still boots if the drive is absent. The database lives at `/mnt/sanjaya/data/sanjaya.db`.
+1. Turn the hotspot on before or right after powering the box. The Pi joins within about a minute of boot.
+2. Find its IP in the phone's hotspot "connected devices" list, or from a laptop on the same hotspot run `ssh pi@sanjaya-pi.local` (some phones do not resolve `.local`, then use the IP).
+3. From the phone, an SSH app (Termius, Blink) works: `ssh pi@<ip>`, then `sanjaya-status`.
+4. Leave the hotspot off if you do not need it. Capture does not depend on it. It only costs a little phone battery, the data used is negligible.
 
 ### 4. Install and start capture (on the Pi)
 
@@ -114,7 +127,7 @@ This installs `aircrack-ng`, `bleak` (in `/opt/sanjaya/venv`), copies code to `/
 sanjaya-status
 ```
 
-Healthy output: all three services `active`, `wlan1 monitor`, drive mounted, `aps` / `stations` / `ble_devices` counts growing when you run it again 30 seconds later, `throttled=0x0`.
+Healthy output: all three services `active`, `wlan1 monitor`, `wlan0 managed`, `aps` / `stations` / `ble_devices` counts growing when you run it again 30 seconds later, `ntp synced: yes`, `throttled=0x0`. The storage line says `external drive NOT mounted (using SD fallback)`. That is the normal, intended state.
 
 Live logs:
 
@@ -122,30 +135,46 @@ Live logs:
 sudo journalctl -u sanjaya-wifi -u sanjaya-ble -f
 ```
 
+Test that it survives a reboot: `sudo reboot`, wait a minute, `sanjaya-status` should show everything `active` with no manual steps.
+
+### Optional: external drive
+
+The SD card has tens of GB free and the database holds one row per device, so a day of driving is a few MB. A drive is not needed. If you still want one, use a **USB flash drive or SSD**. A spinning HDD is a bad fit for a car: bumps can crash the heads, and a bus-powered one can brown out the Pi. The drive must be **ext4**, SQLite is not safe on NTFS or exFAT.
+
+```bash
+lsblk -f
+sudo ./scripts/setup_storage.sh /dev/sda1             # already ext4
+sudo ./scripts/setup_storage.sh /dev/sda1 --format    # ERASES the drive, asks to confirm
+sudo systemctl restart sanjaya-prepare sanjaya-wifi sanjaya-ble
+```
+
+It mounts by UUID with `nofail`, so the Pi still boots without it. While it is mounted, the database is `/mnt/sanjaya/data/sanjaya.db` instead of the SD card path.
+
 ## Drive test checklist
 
-1. Join WiFi at home or the office. Wait until `sanjaya-status` says `ntp synced: yes`. The Pi has **no real-time clock**: with no network in the car, timestamps resume from the last saved time. Syncing right before leaving keeps them close. A phone hotspot in the car fixes it fully, or fit a DS3231 RTC module.
-2. Confirm the drive is mounted and the services are `active`.
-3. Power the box from the car supply. Capture starts on its own about a minute after boot.
-4. When back: either power the box off normally (`sudo poweroff`, wait for the green LED to stop), or SSH in and stop capture cleanly first:
+1. At home, on WiFi: run `sanjaya-status` and wait for `ntp synced: yes`. The Pi has **no real-time clock**. With no network, timestamps resume from the last saved time, so syncing right before you leave (or using the hotspot in the car) keeps them correct. A DS3231 RTC module fixes it permanently.
+2. Confirm all three services are `active` and counts are growing.
+3. Power the box from the car supply. Capture starts on its own about a minute after boot. Turn the phone hotspot on if you want to check in.
+4. When back, stop capture cleanly before cutting power:
 
 ```bash
 sudo systemctl stop sanjaya-wifi sanjaya-ble
+sudo poweroff
 ```
 
-Hard power cuts are survivable (SQLite WAL mode, commits every 2 to 3 seconds), but you can lose the last few seconds.
+Hard power cuts are survivable (SQLite WAL mode, commits every 2 to 3 seconds), but you can lose the last few seconds, and an SD card can corrupt on repeated hard cuts. Prefer a clean shutdown.
 
 ## Getting the data
 
-Stop capture first so the WAL is flushed into the main file, then copy from the Mac:
+Stop capture first so the WAL is flushed into the main file, then copy from the Mac (on the same WiFi or hotspot, or over Ethernet):
 
 ```bash
 ssh pi@sanjaya-pi.local 'sudo systemctl stop sanjaya-wifi sanjaya-ble'
-rsync -av pi@sanjaya-pi.local:/mnt/sanjaya/data/sanjaya.db ~/sanjaya-pi/
+rsync -av pi@sanjaya-pi.local:/home/pi/sanjaya-data/sanjaya.db ~/sanjaya-pi/
 ssh pi@sanjaya-pi.local 'sudo systemctl start sanjaya-wifi sanjaya-ble'
 ```
 
-Or unplug the drive and mount it on any Linux machine. If the drive was missing at boot, the db is at `/home/pi/sanjaya-data/sanjaya.db` instead.
+If a drive is mounted, the path is `/mnt/sanjaya/data/sanjaya.db`. `sanjaya-status` prints the active path on its `db:` line.
 
 Never commit `*.db`. It is git-ignored: the data is a record of people's devices.
 
@@ -163,7 +192,7 @@ Rows are upserted, so one row per device per run. Randomized MACs (locally admin
 ## Useful queries
 
 ```bash
-sqlite3 /mnt/sanjaya/data/sanjaya.db
+sqlite3 /home/pi/sanjaya-data/sanjaya.db
 ```
 
 ```sql
@@ -177,9 +206,11 @@ SELECT count(*), sum(randomized) FROM stations;
 
 | Symptom | Fix |
 |---------|-----|
-| `wlan0` not connecting | `nmcli dev wifi list ifname wlan0`, check the country code, 5 GHz-only networks are fine on the built-in radio but the ALFA is 2.4 GHz only |
+| `No network with SSID ... found` | Wrong SSID. `nmcli dev wifi list ifname wlan0` and copy it exactly, watch spaces vs underscores |
+| Pi does not join the hotspot | Hotspot must be on and visible. Try 2.4 GHz / "Maximize Compatibility", then `sudo nmcli connection up "<hotspot name>"` |
+| SSH to the Pi died after running `setup_wifi.sh` | It switched networks. Reconnect on the new network, or run it over Ethernet |
 | `sanjaya-wifi` keeps restarting | ALFA unplugged. `sudo journalctl -u sanjaya-wifi -n 30`, then `lsusb \| grep AR9271` |
-| Drive not mounted after boot | `lsblk -f`, `sudo mount /mnt/sanjaya`, then `sudo systemctl restart sanjaya-prepare sanjaya-wifi sanjaya-ble` |
 | `throttled` not `0x0` | Undervoltage. Use a better PSU or shorter cable, especially with a drive on USB |
 | No BLE rows | `bluetoothctl show`, `sudo rfkill unblock bluetooth`. The nRF Sniffer dongle is not an HCI adapter, capture uses the onboard Bluetooth |
 | Timestamps wrong | Pi has no RTC, see the drive test checklist |
+| Drive not mounted after boot | `lsblk -f`, `sudo mount /mnt/sanjaya`, then `sudo systemctl restart sanjaya-prepare sanjaya-wifi sanjaya-ble` |
