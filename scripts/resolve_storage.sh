@@ -10,6 +10,7 @@ if mountpoint -q "$MNT" && [[ -w "$MNT/data" ]]; then
 else
   echo "external drive not mounted at $MNT, falling back to $FALLBACK" >&2
   mkdir -p "$FALLBACK"
+  chmod 0777 "$FALLBACK"
   dir="$FALLBACK"
 fi
 
