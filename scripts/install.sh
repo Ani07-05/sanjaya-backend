@@ -23,6 +23,7 @@ CONF
 
 install -m 0644 "$src"/systemd/*.service /etc/systemd/system/
 ln -sf "$dst/scripts/status.sh" /usr/local/bin/sanjaya-status
+ln -sf "$dst/scripts/check.sh" /usr/local/bin/sanjaya-check
 systemctl daemon-reload
 systemctl enable --now sanjaya-prepare.service sanjaya-wifi.service sanjaya-ble.service
 sleep 3
