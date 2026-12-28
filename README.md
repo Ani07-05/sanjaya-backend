@@ -119,7 +119,7 @@ Healthy output: all three services `active`, `wlan1 monitor`, drive mounted, `ap
 Live logs:
 
 ```bash
-journalctl -u sanjaya-wifi -u sanjaya-ble -f
+sudo journalctl -u sanjaya-wifi -u sanjaya-ble -f
 ```
 
 ## Drive test checklist
@@ -178,7 +178,7 @@ SELECT count(*), sum(randomized) FROM stations;
 | Symptom | Fix |
 |---------|-----|
 | `wlan0` not connecting | `nmcli dev wifi list ifname wlan0`, check the country code, 5 GHz-only networks are fine on the built-in radio but the ALFA is 2.4 GHz only |
-| `sanjaya-wifi` keeps restarting | ALFA unplugged. `journalctl -u sanjaya-wifi -n 30`, then `lsusb \| grep AR9271` |
+| `sanjaya-wifi` keeps restarting | ALFA unplugged. `sudo journalctl -u sanjaya-wifi -n 30`, then `lsusb \| grep AR9271` |
 | Drive not mounted after boot | `lsblk -f`, `sudo mount /mnt/sanjaya`, then `sudo systemctl restart sanjaya-prepare sanjaya-wifi sanjaya-ble` |
 | `throttled` not `0x0` | Undervoltage. Use a better PSU or shorter cable, especially with a drive on USB |
 | No BLE rows | `bluetoothctl show`, `sudo rfkill unblock bluetooth`. The nRF Sniffer dongle is not an HCI adapter, capture uses the onboard Bluetooth |
