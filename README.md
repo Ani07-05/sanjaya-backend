@@ -40,7 +40,8 @@ Capture does not need WiFi, a hotspot or a laptop. Those are only for setup, che
 | `scripts/setup_storage.sh` | Optional: mount a USB drive at `/mnt/sanjaya` |
 | `scripts/resolve_storage.sh` | Boot step: use the drive if mounted, else the SD card |
 | `scripts/monitor_mode.sh` | Boot step: put `wlan1` in monitor mode |
-| `scripts/status.sh` | Health check, installed as `sanjaya-status` |
+| `scripts/check.sh` | Pre-flight pass/fail check of all hardware and services, installed as `sanjaya-check` |
+| `scripts/status.sh` | Quick numbers dump, installed as `sanjaya-status` |
 | `systemd/` | `sanjaya-prepare`, `sanjaya-wifi`, `sanjaya-ble` units |
 
 ## Setup
@@ -135,6 +136,38 @@ Live logs:
 sudo journalctl -u sanjaya-wifi -u sanjaya-ble -f
 ```
 
+### Pre-flight check
+
+`sanjaya-check` tests every piece and prints `[ OK ]`, `[WARN]` or `[FAIL]` per line. Exit code is 0 unless something FAILed, so you can script around it. Run it before every drive:
+
+```bash
+sanjaya-check
+```
+
+| Section | What it proves |
+|---------|----------------|
+| power and temperature | No undervoltage or throttling, CPU not too hot |
+| USB hardware | ALFA AR9271 and nRF BLE sniffer are on the USB bus |
+| capture radio | `wlan1` exists, is up, is in monitor mode |
+| WiFi client | `wlan0` joined a network, has an IP, gateway and internet answer, lists saved networks |
+| bluetooth | service active, `hci0` present, not rfkill-blocked |
+| storage | drive or SD card, free space, data dir writable |
+| services | three services active and enabled, `airodump-ng` running, `bleak` installed |
+| live data | `aps`, `stations`, `ble_devices` have rows and were updated in the last 30 seconds |
+| clock | NTP synced, year sane |
+
+Reading the result:
+- **FAIL** means capture is broken or hardware is missing. Fix it before driving. The line says what to look at.
+- **WARN** is allowed. `wlan0` not connected is normal in the car with no hotspot, and a `nothing new` data warning is normal when no devices are in range, for example in an empty car park.
+
+From the Mac over SSH, no login needed on the Pi:
+
+```bash
+ssh pi@sanjaya-pi.local sanjaya-check
+```
+
+If you have just run `install.sh`, wait about 30 seconds before checking. The first rows take a moment to appear.
+
 Test that it survives a reboot: `sudo reboot`, wait a minute, `sanjaya-status` should show everything `active` with no manual steps.
 
 ### Optional: external drive
@@ -152,8 +185,8 @@ It mounts by UUID with `nofail`, so the Pi still boots without it. While it is m
 
 ## Drive test checklist
 
-1. At home, on WiFi: run `sanjaya-status` and wait for `ntp synced: yes`. The Pi has **no real-time clock**. With no network, timestamps resume from the last saved time, so syncing right before you leave (or using the hotspot in the car) keeps them correct. A DS3231 RTC module fixes it permanently.
-2. Confirm all three services are `active` and counts are growing.
+1. At home, on WiFi: run `sanjaya-check` and wait for the clock line to say `synced by NTP`. The Pi has **no real-time clock**. With no network, timestamps resume from the last saved time, so syncing right before you leave (or using the hotspot in the car) keeps them correct. A DS3231 RTC module fixes it permanently.
+2. Run `sanjaya-check`. It must end with `RESULT: ready` and no FAIL lines.
 3. Power the box from the car supply. Capture starts on its own about a minute after boot. Turn the phone hotspot on if you want to check in.
 4. When back, stop capture cleanly before cutting power:
 
