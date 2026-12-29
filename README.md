@@ -44,6 +44,29 @@ Capture does not need WiFi, a hotspot or a laptop. Those are only for setup, che
 | `scripts/status.sh` | Quick numbers dump, installed as `sanjaya-status` |
 | `systemd/` | `sanjaya-prepare`, `sanjaya-wifi`, `sanjaya-ble` units |
 
+## Received a Pi that is already set up (Windows laptop)
+
+Use this instead of the full Setup section below. The Pi has everything installed and starts capturing whenever it has power. On Windows 10/11 open PowerShell, `ssh` and `scp` are built in.
+
+1. **Power it and connect.** Plug in the supply and wait a minute. Plug an Ethernet cable from the Pi into your router, or use a monitor and USB keyboard (log in as `pi` and skip step 2), or let it join the WiFi it was set up on.
+2. **Log in.** `ssh pi@sanjaya-pi.local`. Type `yes` for the fingerprint, then the password you were given. If the name is not found, find `sanjaya-pi` in your router's device list and use `ssh pi@<address>`.
+3. **Join your WiFi** (skip if it already joined). Use a cable or screen for this, not a WiFi session: `cd ~/sanjaya-backend && sudo ./scripts/setup_wifi.sh`. Type the name and password, do not paste.
+4. **One-time fix.** The data folder was created root-only, which makes `sanjaya-check` report a false FAIL:
+   ```bash
+   sudo chmod 0777 /home/pi/sanjaya-data
+   sudo systemctl restart sanjaya-prepare
+   ```
+5. **Check.** `sanjaya-check` should end with `RESULT: ready`. WARNs are allowed.
+
+Then follow "Drive day without a hotspot" and "Getting the data" below. Copy the database to a Windows folder with:
+
+```powershell
+cd $HOME\Desktop
+scp pi@sanjaya-pi.local:/home/pi/sanjaya-data/sanjaya.db .
+```
+
+Open it with [DB Browser for SQLite](https://sqlitebrowser.org/) (free).
+
 ## Setup
 
 Do this once on the bench. The Pi is first reached over Ethernet (`pi@192.168.2.2`, Mac Internet Sharing), then over WiFi.

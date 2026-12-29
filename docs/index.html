@@ -158,7 +158,8 @@ footer { margin-top: 5rem; padding-block: 2.5rem 4rem; border-top: 3px solid var
   <div class="wrap">
     <a class="mark" href="#top">Sanjaya</a>
     <nav aria-label="Guide stages">
-      <a href="#bench">Set up</a>
+      <a href="#start">Start here</a>
+      <a href="#bench">Rebuild</a>
       <a href="#preflight">Before you leave</a>
       <a href="#drive">In the car</a>
       <a href="#collect">Get the data</a>
@@ -186,7 +187,51 @@ footer { margin-top: 5rem; padding-block: 2.5rem 4rem; border-top: 3px solid var
 
 <main>
 
-<div class="band" id="bench"><div class="wrap"><h2>1. Set up</h2><span class="tag">Once, with the Pi on its Ethernet cable</span></div></div>
+<div class="band" id="start"><div class="wrap"><h2>Start here</h2><span class="tag">You were handed a Pi that is already set up</span></div></div>
+<div class="col">
+  <p class="intro">Everything is installed. It starts capturing whenever it has power. You only need to reach it once, check it is healthy, and run one small fix. Use any Windows 10 or 11 laptop: open <b>PowerShell</b> from the Start menu. <code>ssh</code> and <code>scp</code> are already built in.</p>
+
+  <ol class="steps">
+    <li><div>
+      <h3>Power it and pick a way in</h3>
+      <p>Plug in the supply, wait a minute, then use whichever of these you have:</p>
+      <details open><summary>Cable to your router (easiest)</summary><div>Plug an Ethernet cable from the Pi into your router. The Pi gets an address by itself. Many gaming laptops have no Ethernet port, which is fine, you only need the router.</div></details>
+      <details><summary>Its saved WiFi</summary><div>The Pi remembers the WiFi it was set up on. If that network is in range it joins by itself. Otherwise add yours in step 3, which needs a cable or a screen first.</div></details>
+      <details><summary>Screen and keyboard</summary><div>Plug an HDMI monitor and a USB keyboard into the Pi and log in as <code>pi</code>. Skip step 2 and type the other commands there.</div></details>
+    </div></li>
+
+    <li><div>
+      <h3>Log in from your laptop</h3>
+      <div class="cmd" data-on="pc"><header><span class="where">Your computer (PowerShell)</span><button type="button">Copy</button></header><pre><code>ssh pi@sanjaya-pi.local</code></pre></div>
+      <p>Type <code>yes</code> if it asks about a fingerprint, then the password you were given. Nothing shows as you type the password, which is normal. If the name is not found, open your router's list of connected devices, find <code>sanjaya-pi</code>, and use <code>ssh pi@&lt;that address&gt;</code> instead.</p>
+    </div></li>
+
+    <li><div>
+      <h3>Join your WiFi (skip if the Pi already did)</h3>
+      <p>Do this while connected by cable or screen, not over WiFi, because the Pi switches networks and your session would drop. List the networks it can see first and copy your network's name exactly.</p>
+      <div class="cmd" data-on="pi"><header><span class="where">On the Pi</span><button type="button">Copy</button></header><pre><code>cd ~/sanjaya-backend
+nmcli dev wifi list ifname wlan0
+sudo ./scripts/setup_wifi.sh</code></pre></div>
+      <p>Type the name and password when asked. Do not paste them.</p>
+    </div></li>
+
+    <li><div>
+      <h3>Run the one-time fix</h3>
+      <p>The data folder was created so only the system account could write to it, which makes the check report a false alarm. This opens it up. Capture itself was already working.</p>
+      <div class="cmd" data-on="pi"><header><span class="where">On the Pi</span><button type="button">Copy</button></header><pre><code>sudo chmod 0777 /home/pi/sanjaya-data
+sudo systemctl restart sanjaya-prepare</code></pre></div>
+    </div></li>
+
+    <li><div>
+      <h3>Check it</h3>
+      <div class="cmd" data-on="pi"><header><span class="where">On the Pi</span><button type="button">Copy</button></header><pre><code>sanjaya-check</code></pre></div>
+      <p>You want <code>RESULT: ready</code> at the bottom. Warnings are allowed. Two are expected: the clock may say it is not synced until the Pi has been on WiFi for a minute, and a throttling warning can appear after a weak power supply. Send a photo or copy of the output to whoever gave you the Pi if any line says FAIL.</p>
+    </div></li>
+  </ol>
+  <p>Next, read <a href="#preflight">Before you leave</a> and <a href="#drive">In the car</a>. The stage called Rebuild is only for starting a Pi from scratch.</p>
+</div>
+
+<div class="band" id="bench"><div class="wrap"><h2>Rebuild</h2><span class="tag">Only if you are setting up a Pi from scratch</span></div></div>
 <div class="col">
   <p class="intro">At the end the cable comes out and the Pi runs on WiFi. You need a computer with a terminal: Terminal on macOS or Linux, PowerShell on Windows 10 or 11. The commands below work on all three.</p>
 
